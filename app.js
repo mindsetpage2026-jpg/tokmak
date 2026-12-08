@@ -33,6 +33,8 @@ function errText(e){const m=(e&&(e.message||e.error_description))||'';
 const I={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
  card:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'};
+function normPhone(v){const d=String(v||'').replace(/\D/g,'');if(/^905\d{9}$/.test(d))return '+'+d;if(/^05\d{9}$/.test(d))return '+9'+d;if(/^5\d{9}$/.test(d))return '+90'+d;return null;}
+const fmtPhone=p=>p?p.replace(/^\+90(\d{3})(\d{3})(\d{2})(\d{2})$/,'0$1 $2 $3 $4'):'';
 const approved=()=>S.prof&&S.prof.status==='approved';
 
 /* ================= VERİ ================= */
@@ -163,6 +165,7 @@ function vRegister(){return `<div class="narrow"><h1 class="pagetitle">Üye ol</
   <form id="regf" class="card" novalidate>
   <label class="f">Kullanıcı adı<input name="ad" maxlength="30" autocomplete="nickname" required><span class="hint">3-30 karakter; harf, rakam, boşluk, nokta, alt çizgi, tire. Satıcıysan ilanlarında görünür; teklif geçmişinde sadece ilk harfi gösterilir.</span></label>
   <label class="f">E-posta<input name="email" type="email" autocomplete="email" required></label>
+  <label class="f">Cep telefonu<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XX XXX XX XX" maxlength="20" required><span class="hint">Sipariş ve güvenlik bildirimleri için. Diğer üyelere gösterilmez.</span></label>
   <label class="f">Şifre<input name="pw" type="password" minlength="8" autocomplete="new-password" required><span class="hint">En az 8 karakter.</span></label>
   <label class="chk"><input type="checkbox" name="terms" required><span><span class="req">*</span> <button type="button" class="linkbtn" data-act="legal" data-k="uyelik">Üyelik Sözleşmesi</button>'ni okudum ve kabul ediyorum.</span></label>
   <label class="chk"><input type="checkbox" name="kvkk" required><span><span class="req">*</span> Kişisel verilerimin işlenmesine ilişkin <button type="button" class="linkbtn" data-act="legal" data-k="aydinlatma">Aydınlatma Metni</button>'ni okudum.</span></label>
@@ -175,7 +178,7 @@ function vAccount(){
   const p=S.prof;if(!p)return '<p class="empty">Yükleniyor…</p>';
   const st={pending:['warn','Onay bekliyor'],approved:['ok','Onaylı'],suspended:['bad','Askıya alındı']}[p.status]||['warn',p.status];
   return `<div class="narrow"><h1 class="pagetitle">Hesabım</h1><div class="${st[0]}" style="margin-bottom:14px">Hesap durumu: ${esc(st[1])}${p.status==='pending'?'. Onaylandığında teklif verebilir ve ürün satabilirsin.':''}</div>
-  <form id="accf" class="card"><label class="f">Kullanıcı adı<input name="ad" maxlength="30" value="${esc(p.display_name)}"></label><div class="meta">E-posta: ${esc(S.session.user.email)}</div>
+  <form id="accf" class="card"><label class="f">Kullanıcı adı<input name="ad" maxlength="30" value="${esc(p.display_name)}"></label><label class="f">Cep telefonu<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XX XXX XX XX" maxlength="20" value="${esc(fmtPhone(p.phone))}"></label>${p.phone?'':'<div class="warn">Telefon numaranı ekle.</div>'}<div class="meta">E-posta: ${esc(S.session.user.email)}</div>
   <label class="chk"><input type="checkbox" name="mkt" ${p.marketing_consent?'checked':''}><span>Ticari elektronik ileti almak istiyorum.</span></label><button class="btn">Kaydet</button></form>
   ${S.strikes&&S.strikes.length?`<div class="bad" style="margin-top:14px">Son 90 günde ${esc(S.strikes.length)} ceza puanın var. 3 puanda hesabın askıya alınır.</div>`:''}
   <div class="card" style="margin-top:14px;display:grid;gap:8px;font-size:14px"><strong>Onayladığın metinler</strong><span class="meta">Üyelik Sözleşmesi sürüm ${esc(p.terms_version)} · ${esc(dt(p.terms_accepted_at))}</span><span class="meta">Aydınlatma Metni sürüm ${esc(p.kvkk_version)}</span><a href="legal.html" target="_blank" rel="noopener">Tüm metinleri görüntüle</a></div>
@@ -186,7 +189,7 @@ function vAdmin(){
   const tb=[['pending','Onay bekleyenler'],['approved','Onaylılar'],['suspended','Askıdakiler'],['orders','Siparişler ve şikâyetler']].map(([k,n])=>`<button data-act="atab" data-k="${k}" aria-pressed="${S.adm.tab===k}">${n}</button>`).join('');
   let b;
   if(S.adm.tab==='orders')b=S.adm.orders.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Ürün</th><th>Tutar</th><th>Durum</th><th>Alıcı / Satıcı</th><th>Not</th><th></th></tr></thead><tbody>${S.adm.orders.map(o=>`<tr><td><a href="#urun-${esc(o.listing_id)}">${esc(o.title)}</a></td><td>${esc(tl(o.amount))}</td><td>${esc(o.status)}</td><td>${esc(o.buyer||'-')} / ${esc(o.seller||'-')}</td><td>${esc(o.dispute_note||'')}</td><td style="white-space:nowrap">${o.status==='disputed'||o.status==='awaiting_payment'?`<button class="btn sm" data-act="aord" data-s="completed" data-id="${esc(o.listing_id)}">Tamamla</button> <button class="btn ghost sm" data-act="aord" data-s="cancelled" data-id="${esc(o.listing_id)}">İptal</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Sipariş yok.</p>';
-  else b=S.adm.users.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt</th><th>Durum</th><th></th></tr></thead><tbody>${S.adm.users.map(u=>`<tr><td>${esc(u.display_name)}</td><td>${esc(u.email)}${u.email_confirmed?'':' <span class="meta">(doğrulanmadı)</span>'}</td><td>${esc(dt(u.created_at))}</td><td>${esc(u.status)}</td><td style="white-space:nowrap">${u.status!=='approved'?`<button class="btn sm" data-act="aset" data-s="approved" data-id="${esc(u.id)}">Onayla</button> `:''}${u.status!=='suspended'?`<button class="btn ghost sm" data-act="aset" data-s="suspended" data-id="${esc(u.id)}">Askıya al</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Bu listede kullanıcı yok.</p>';
+  else b=S.adm.users.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Telefon</th><th>Kayıt</th><th>Durum</th><th></th></tr></thead><tbody>${S.adm.users.map(u=>`<tr><td>${esc(u.display_name)}</td><td>${esc(u.email)}${u.email_confirmed?'':' <span class="meta">(doğrulanmadı)</span>'}</td><td style="white-space:nowrap">${esc(fmtPhone(u.phone))||'<span class="meta">yok</span>'}${u.phone_shared?` <span style="color:var(--bad);font-weight:600">· ${esc(u.phone_shared)} başka hesapta da var</span>`:''}</td><td>${esc(dt(u.created_at))}</td><td>${esc({pending:'Onay bekliyor',approved:'Onaylı',suspended:'Askıda'}[u.status]||u.status)}</td><td style="white-space:nowrap">${u.status!=='approved'?`<button class="btn sm" data-act="aset" data-s="approved" data-id="${esc(u.id)}">Onayla</button> `:''}${u.status!=='suspended'?`<button class="btn ghost sm" data-act="aset" data-s="suspended" data-id="${esc(u.id)}">Askıya al</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Bu listede kullanıcı yok.</p>';
   return `<h1 class="pagetitle">Yönetim</h1><div class="tabs">${tb}</div>${b}`;
 }
 function render(){
@@ -256,12 +259,13 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
   else if(f.id==='loginf'){S.busy=true;const {error}=await sb.auth.signInWithPassword({email:E.email.value.trim(),password:E.pw.value});S.busy=false;
     if(error)toast(errText(error));else{toast('Hoş geldin.');location.hash='kesfet';}}
   else if(f.id==='regf'){
-    const ad=E.ad.value.trim(),em=E.email.value.trim(),pw=E.pw.value;
+    const ad=E.ad.value.trim(),em=E.email.value.trim(),pw=E.pw.value,tel=normPhone(E.tel.value);
+    if(!tel)return toast('Geçerli bir cep telefonu numarası gir (05XX XXX XX XX).');
     if(!(E.terms.checked&&E.kvkk.checked&&E.age.checked))return toast('Zorunlu onayları vermeden kayıt olamazsın.');
     const nc=await sb.rpc('name_available',{p_name:ad});if(nc.error)return toast(errText(nc.error));if(!nc.data.ok)return toast(nc.data.msg);if(!/^\S+@\S+\.\S+$/.test(em))return toast('Geçerli bir e-posta yaz.');if(pw.length<8)return toast('Şifre en az 8 karakter olmalı.');
     S.busy=true;$('#regbtn').disabled=true;
     const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname,
-      data:{display_name:ad,terms_accepted:true,terms_version:TERMS_VERSION,kvkk_read:true,kvkk_version:KVKK_VERSION,age_ok:true,marketing:E.mkt.checked,ua:navigator.userAgent.slice(0,300)}}});
+      data:{display_name:ad,phone:tel,terms_accepted:true,terms_version:TERMS_VERSION,kvkk_read:true,kvkk_version:KVKK_VERSION,age_ok:true,marketing:E.mkt.checked,ua:navigator.userAgent.slice(0,300)}}});
     S.busy=false;
     if(error){toast(errText(error));$('#regbtn').disabled=false;return;}
     f.outerHTML=`<div class="card ok" style="display:grid;gap:8px"><strong>Kaydın alındı.</strong><span>${esc(em)} adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkladıktan sonra giriş yapabilirsin. Hesabın incelenip onaylandığında teklif verebileceksin.</span></div>`;}
@@ -279,7 +283,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
   else if(f.classList.contains('shipf')){if(await rpc('order_action',{p_listing:f.dataset.id,p_action:'ship',p_note:E.tn.value},'Kargoya verildi olarak işaretlendi.'))loadOrders();}
   else if(f.classList.contains('scf')){if(await rpc('order_action',{p_listing:f.dataset.id,p_action:'seller_cancel',p_note:E.not.value},'Satıştan vazgeçtin.'))loadOrders();}
   else if(f.classList.contains('dispf')){if(await rpc('order_action',{p_listing:f.dataset.id,p_action:'dispute',p_note:E.not.value},'Sorun bildirildi, ödeme donduruldu.'))loadOrders();}
-  else if(f.id==='accf'){if(await rpc('update_my_profile',{p_display_name:E.ad.value,p_marketing:E.mkt.checked},'Kaydedildi.')){await loadProfile();render();}}
+  else if(f.id==='accf'){if(await rpc('update_my_profile',{p_display_name:E.ad.value,p_marketing:E.mkt.checked,p_phone:E.tel.value},'Kaydedildi.')){await loadProfile();render();}}
   else if(f.id==='delForm'){if(E.onay.value.trim().toLocaleUpperCase('tr-TR')!=='SİL')return toast('Onaylamak için SİL yaz.');
     if(await rpc('delete_my_account',{},'Hesabın silindi.')){$('#confirmDel').close();await sb.auth.signOut();location.hash='kesfet';}}
 });
