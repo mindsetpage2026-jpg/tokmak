@@ -27,7 +27,7 @@ function errText(e){const m=(e&&(e.message||e.error_description))||'';
   if(/already registered|already been registered/i.test(m))return 'Bu e-posta ile zaten bir hesap var.';
   if(/Password should be|password/i.test(m)&&/least/i.test(m))return 'Şifre en az 8 karakter olmalı.';
   if(/rate limit|too many/i.test(m))return 'Çok fazla deneme yapıldı. Biraz sonra tekrar dene.';
-  if(/Database error saving new user/i.test(m))return 'Kayıt oluşturulamadı. Kullanıcı adı alınmış ya da kurallara uymuyor olabilir; başka bir ad dene.';
+  if(/Database error saving new user/i.test(m))return 'Kayıt oluşturulamadı. Bilgilerini kontrol et: e-posta bilinen bir sağlayıcıdan olmalı, kullanıcı adı alınmamış olmalı.';
   if(/Failed to fetch|NetworkError/i.test(m))return 'Bağlantı kurulamadı. İnternetini kontrol et.';
   return m||'Bir hata oluştu.';}
 const I={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -35,6 +35,8 @@ const I={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'};
 function normPhone(v){const d=String(v||'').replace(/\D/g,'');if(/^905\d{9}$/.test(d))return '+'+d;if(/^05\d{9}$/.test(d))return '+9'+d;if(/^5\d{9}$/.test(d))return '+90'+d;return null;}
 const fmtPhone=p=>p?p.replace(/^\+90(\d{3})(\d{3})(\d{2})(\d{2})$/,'0$1 $2 $3 $4'):'';
+const MAIL_OK=['gmail.com','googlemail.com','hotmail.com','hotmail.com.tr','outlook.com','outlook.com.tr','live.com','live.com.tr','msn.com','yahoo.com','yahoo.com.tr','ymail.com','icloud.com','me.com','mac.com','yandex.com','yandex.com.tr','yandex.ru','proton.me','protonmail.com','aol.com','gmx.com','gmx.net','gmx.de','mail.ru','mynet.com'];
+const mailOk=e=>MAIL_OK.includes(String(e).split('@')[1]?.toLowerCase()||'');
 const approved=()=>S.prof&&S.prof.status==='approved';
 
 /* ================= VERİ ================= */
@@ -164,7 +166,7 @@ function vLogin(){return `<div class="narrow"><h1 class="pagetitle">Giriş yap</
 function vRegister(){return `<div class="narrow"><h1 class="pagetitle">Üye ol</h1><p class="meta" style="margin:0 0 14px">Kayıt sonrası e-postanı doğrulaman gerekir. Hesabın incelenip onaylandığında teklif verebilir ve ürün satabilirsin.</p>
   <form id="regf" class="card" novalidate>
   <label class="f">Kullanıcı adı<input name="ad" maxlength="30" autocomplete="nickname" required><span class="hint">3-30 karakter; harf, rakam, boşluk, nokta, alt çizgi, tire. Satıcıysan ilanlarında görünür; teklif geçmişinde sadece ilk harfi gösterilir.</span></label>
-  <label class="f">E-posta<input name="email" type="email" autocomplete="email" required></label>
+  <label class="f">E-posta<input name="email" type="email" autocomplete="email" required><span class="hint">Gmail, Hotmail/Outlook, Yahoo, iCloud, Yandex gibi bilinen bir sağlayıcı olmalı.</span></label>
   <label class="f">Cep telefonu<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XX XXX XX XX" maxlength="20" required><span class="hint">Sipariş ve güvenlik bildirimleri için. Diğer üyelere gösterilmez.</span></label>
   <label class="f">Şifre<input name="pw" type="password" minlength="8" autocomplete="new-password" required><span class="hint">En az 8 karakter.</span></label>
   <label class="chk"><input type="checkbox" name="terms" required><span><span class="req">*</span> <button type="button" class="linkbtn" data-act="legal" data-k="uyelik">Üyelik Sözleşmesi</button>'ni okudum ve kabul ediyorum.</span></label>
@@ -262,7 +264,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
     const ad=E.ad.value.trim(),em=E.email.value.trim(),pw=E.pw.value,tel=normPhone(E.tel.value);
     if(!tel)return toast('Geçerli bir cep telefonu numarası gir (05XX XXX XX XX).');
     if(!(E.terms.checked&&E.kvkk.checked&&E.age.checked))return toast('Zorunlu onayları vermeden kayıt olamazsın.');
-    const nc=await sb.rpc('name_available',{p_name:ad});if(nc.error)return toast(errText(nc.error));if(!nc.data.ok)return toast(nc.data.msg);if(!/^\S+@\S+\.\S+$/.test(em))return toast('Geçerli bir e-posta yaz.');if(pw.length<8)return toast('Şifre en az 8 karakter olmalı.');
+    const nc=await sb.rpc('name_available',{p_name:ad});if(nc.error)return toast(errText(nc.error));if(!nc.data.ok)return toast(nc.data.msg);if(!/^\S+@\S+\.\S+$/.test(em))return toast('Geçerli bir e-posta yaz.');if(!mailOk(em))return toast('Bu e-posta sağlayıcısıyla kayıt olunamıyor. Gmail, Hotmail/Outlook, Yahoo, iCloud veya Yandex adresi kullan.');if(pw.length<8)return toast('Şifre en az 8 karakter olmalı.');
     S.busy=true;$('#regbtn').disabled=true;
     const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname,
       data:{display_name:ad,phone:tel,terms_accepted:true,terms_version:TERMS_VERSION,kvkk_read:true,kvkk_version:KVKK_VERSION,age_ok:true,marketing:E.mkt.checked,ua:navigator.userAgent.slice(0,300)}}});
