@@ -1,0 +1,37 @@
+tokmak – yayına alma adımları
+=============================
+1) Siteyi yayına al
+   - https://app.netlify.com/drop adresine git (ücretsiz Netlify hesabıyla giriş yap).
+   - Bu zip'ten çıkan "tokmak-site" klasörünü sayfaya sürükle bırak.
+   - Netlify sana bir adres verir (ör. https://xxxx.netlify.app). Bu adresi not al.
+
+2) Supabase'e site adresini tanıt
+   - supabase.com > tokmak-mezat projesi > Authentication > URL Configuration
+   - Site URL: Netlify adresin
+   - Redirect URLs: Netlify adresin + "/**" ekle  (ör. https://xxxx.netlify.app/**)
+
+3) E-posta gönderimini aç (zorunlu)
+   - Supabase'in kendi e-posta servisi sadece proje ekibine e-posta gönderir.
+   - Ücretsiz bir e-posta servisi (ör. Brevo) hesabı aç, SMTP bilgilerini al.
+   - supabase.com > Authentication > Emails > SMTP Settings > "Enable custom SMTP" ve bilgileri gir.
+
+4) Kendine yönetici yetkisi ver
+   - Sitede üye ol, e-postanı doğrula, sonra Claude'a "üye oldum" de: hesabını yönetici yapar.
+
+5) Sözleşmeler
+   - legal.html içindeki sarı alanları işletme bilgilerinle doldur ve metinleri avukata kontrol ettir.
+
+6) Önerilen ek güvenlik ayarı (isteğe bağlı, 1 dakika)
+   - supabase.com > Authentication > Providers > Email: "Minimum password length" = 8
+   - Site zaten 8 karakter istiyor; bu ayar sunucu tarafında da zorunlu kılar.
+
+Not: _headers dosyası Netlify'a güvenlik başlıklarını (tıklama tuzağı, içerik politikası vb.) yükler; silme.
+
+7) Bot koruması (yayına almadan önce önerilir)
+   - Cloudflare Turnstile (ücretsiz) hesabı aç, site anahtarı al.
+   - supabase.com > Authentication > Attack Protection > "Enable Captcha protection" > Turnstile, gizli anahtarı gir.
+   - Site anahtarını Claude'a ver; kayıt/giriş formuna eklesin.
+
+8) Yönetici hesabı güvenliği
+   - Yönetici hesabın için uzun ve başka yerde kullanmadığın bir şifre seç.
+   - İki adımlı doğrulama (MFA) yönetim paneline eklenecek; bunu bir sonraki adımda Claude'dan iste.
